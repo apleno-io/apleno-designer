@@ -12,6 +12,10 @@ import { logger } from './utils/logger';
 import { FileDiagnostics } from './diagnostics/diagnostics';
 
 export function activate(context: vscode.ExtensionContext) {
+	// Logs
+	logger.init();
+	logger.info(`Apleno Designer ${context.extension.packageJSON.version} activated`);
+
 	// Services
 	Storage.initialize(context);
 	Services.ProjectCreator.initialize(context);

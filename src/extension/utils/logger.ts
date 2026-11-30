@@ -10,6 +10,14 @@ class Logger {
     return this.channel;
   }
 
+  /**
+   * Create the output channel right away so "Apleno" is always listed in the
+   * Output panel, even before the first log line.
+   */
+  public init() {
+    void this.ch;
+  }
+
   public info(message: string, showNotification = false) {
     this.ch.info(message);
     if (showNotification) { vscode.window.showInformationMessage(message); }
