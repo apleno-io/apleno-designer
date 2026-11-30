@@ -89,6 +89,9 @@ class UIEditor extends EventTarget {
       WidgetPropertyEditor.addEventListener('onDidDelete', (event: Event) => {
         this.deleteWidget((event as CustomEvent).detail.widgetId);
       });
+      WidgetPropertyEditor.addEventListener('onDidDuplicate', (event: Event) => {
+        this.duplicateWidget((event as CustomEvent).detail.widgetId);
+      });
 
       // UI Settings hooks
       (document.querySelector('[data-tab-content="ui"]') as HTMLElement).addEventListener('change', this.onSettingsChanged.bind(this));
@@ -416,6 +419,68 @@ class UIEditor extends EventTarget {
     else {
       console.error('Could not found widget id ' + widgetId + ' to remove.');
     }
+  }
+
+  /**
+   * Duplicate a widget (with all its children) and insert the copy right after
+   * it. The copy gets new internal ids, and custom ids are made unique
+   * ("name" -> "name_2") so the app can still tell the widgets apart.
+   */
+  private duplicateWidget(widgetId: number) {
+    if (this.state === null) {
+      return;
+    }
+
+    // Custom ids already in use
+    const usedCustomIds = new Set<string>();
+    this.forEachWidget((w: GUIWidget) => {
+      if (w.customId) {
+        usedCustomIds.add(w.customId);
+      }
+    });
+    const uniqueCustomId = (customId: string): string => {
+      const match = /^(.*?)(?:_(\d+))?$/.exec(customId) as RegExpExecArray;
+      const base = match[1];
+      let n = match[2] ? parseInt(match[2]) + 1 : 2;
+      while (usedCustomIds.has(`${base}_${n}`)) {
+        ++n;
+      }
+      usedCustomIds.add(`${base}_${n}`);
+      return `${base}_${n}`;
+    };
+
+    // Give new ids to the copy and all its children
+    let nextId = getMaxId(this.state.widgets) + 1;
+    const renew = (w: GUIWidget) => {
+      w.id = nextId++;
+      if (w.customId) {
+        w.customId = uniqueCustomId(w.customId);
+      }
+      w.widgets?.forEach(renew);
+    };
+
+    let copy: GUIWidget | null = null;
+    this.forEachContainers((widgets: GUIWidget[]) => {
+      if (copy !== null) {
+        return;
+      }
+      const index = widgets.findIndex(w => w.id === widgetId);
+      if (index >= 0) {
+        copy = structuredClone(widgets[index]);
+        renew(copy);
+        widgets.splice(index + 1, 0, copy);
+      }
+    });
+
+    if (copy === null) {
+      console.error('Could not found widget id ' + widgetId + ' to duplicate.');
+      return;
+    }
+    this.stateExtras.selectedWidget = (copy as GUIWidget).id;
+    fixContainers(this.state.widgets, { value: getMaxId(this.state.widgets) + 1 });
+    this.redrawAllWidgets();
+    WidgetPropertyEditor.setWidget(copy);
+    this.guiChanged();
   }
 
   private findWidget(predicate: (widget: GUIWidget) => boolean, widgets: GUIWidget[] | null = null): GUIWidget | null {

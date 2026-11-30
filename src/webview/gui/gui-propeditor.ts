@@ -208,5 +208,8 @@ export const WidgetPropertyEditor = new class extends EventTarget {
     if (role === 'delete' && this.currentWidget) {
       this.dispatchEvent(new CustomEvent('onDidDelete', { detail: { widgetId: this.currentWidget.id } }));
     }
+    else if (role === 'duplicate' && this.currentWidget) {
+      this.dispatchEvent(new CustomEvent('onDidDuplicate', { detail: { widgetId: this.currentWidget.id } }));
+    }
   }
 };
