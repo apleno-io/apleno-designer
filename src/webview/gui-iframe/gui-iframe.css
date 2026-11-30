@@ -56,13 +56,13 @@ body.dragging [data-widget-id]:not(.gui-widget-hover):not(.gui-widget-selected) 
 
 .gui-widget-hover {
   background-color: rgba(0, 0, 0, 0.027);
-  outline: 3px rgb(0, 110, 255) inset;
+  outline: 3px #0087fe inset;
 }
 
 .gui-widget-selected {
   background-color: rgba(0, 0, 0, 0.027);
-  outline: 3px rgb(255 0 0) inset;
-  box-shadow: 0 0 20px 12px rgba(0, 0, 0, 0.3);
+  outline: 3px #00b15a inset;
+  box-shadow: 0 0 10px 5px rgba(0, 0, 0, 0.3);
 }
 
 [data-widget-id] {
