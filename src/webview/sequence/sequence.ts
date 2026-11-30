@@ -173,6 +173,8 @@ class SequenceEditor extends EventTarget {
   private parent: HTMLElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private viewWidth: number = 0; // canvas size in CSS pixels (backing store is scaled by devicePixelRatio)
+  private viewHeight: number = 0;
 
   // Camera
   private cameraZoom: number = 5;
@@ -247,6 +249,7 @@ class SequenceEditor extends EventTarget {
       // Events
       window.addEventListener('keydown', this.onKeyDown.bind(this));
       window.addEventListener('resize', this.resize.bind(this));
+      this.watchPixelRatio();
       document.getElementById('sequence-sidebar')?.addEventListener('click', this.onClickControls.bind(this));
       this.canvas.addEventListener('wheel', this.onMouseWheel.bind(this), { passive: false });
       document.getElementById('sequence-zoom')?.addEventListener('click', (e: MouseEvent) => {
@@ -359,9 +362,29 @@ class SequenceEditor extends EventTarget {
       return;
     }
 
-    this.canvas.width = this.parent.clientWidth - 300;
-    this.canvas.height = this.parent.clientHeight;
+    // Size the backing store in physical pixels so the canvas stays sharp on
+    // HiDPI screens, while all drawing code keeps working in CSS pixels.
+    const dpr = window.devicePixelRatio || 1;
+    this.viewWidth = Math.max(0, this.parent.clientWidth - 300);
+    this.viewHeight = this.parent.clientHeight;
+    this.canvas.width = Math.round(this.viewWidth * dpr);
+    this.canvas.height = Math.round(this.viewHeight * dpr);
+    this.canvas.style.width = `${this.viewWidth}px`;
+    this.canvas.style.height = `${this.viewHeight}px`;
+    this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.draw();
+  }
+
+  /**
+   * Re-run resize when devicePixelRatio changes (window moved to another
+   * monitor, OS scaling or VS Code zoom changed).
+   */
+  private watchPixelRatio(): void {
+    const media = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    media.addEventListener('change', () => {
+      this.resize();
+      this.watchPixelRatio();
+    }, { once: true });
   }
 
   /**
@@ -372,8 +395,8 @@ class SequenceEditor extends EventTarget {
       return { x: 0, y: 0 };
     }
     return {
-      x: (point.x - (((-1 * (this.canvas.width * 0.5)) / this.cameraZoomFactor) + this.cameraX)) * this.cameraZoomFactor,
-      y: (point.y - (((-1 * (this.canvas.height * 0.5)) / this.cameraZoomFactor) + this.cameraY)) * this.cameraZoomFactor
+      x: (point.x - (((-1 * (this.viewWidth * 0.5)) / this.cameraZoomFactor) + this.cameraX)) * this.cameraZoomFactor,
+      y: (point.y - (((-1 * (this.viewHeight * 0.5)) / this.cameraZoomFactor) + this.cameraY)) * this.cameraZoomFactor
     };
   }
 
@@ -385,8 +408,8 @@ class SequenceEditor extends EventTarget {
       return { x: 0, y: 0 };
     }
     return {
-      x: (((-1 * (this.canvas.width * 0.5)) / this.cameraZoomFactor) + this.cameraX) + (point.x / this.cameraZoomFactor),
-      y: (((-1 * (this.canvas.height * 0.5)) / this.cameraZoomFactor) + this.cameraY) + (point.y / this.cameraZoomFactor)
+      x: (((-1 * (this.viewWidth * 0.5)) / this.cameraZoomFactor) + this.cameraX) + (point.x / this.cameraZoomFactor),
+      y: (((-1 * (this.viewHeight * 0.5)) / this.cameraZoomFactor) + this.cameraY) + (point.y / this.cameraZoomFactor)
     };
   }
 
@@ -440,7 +463,7 @@ class SequenceEditor extends EventTarget {
 
     // Debug
     /*
-    const center = this.screenToWorld(this.canvas.width * 0.5, this.canvas.height * 0.5);
+    const center = this.screenToWorld(this.viewWidth * 0.5, this.viewHeight * 0.5);
     document.getElementById('debug-1').innerText = `Camera X/Y: ${Math.round(this.cameraX)}, ${Math.round(this.cameraY)}`;
     document.getElementById('debug-2').innerText = `Center (world): ${Math.round(center.x)}, ${Math.round(center.y)}`;
     document.getElementById('debug-3').innerText = `Zoom (zoomfactor): ${this.cameraZoom} ${Math.round(this.cameraZoomFactor * 10) / 10}`;
@@ -449,7 +472,7 @@ class SequenceEditor extends EventTarget {
     */
 
     // Clear
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
 
     // Draw grids
     this.drawGrid(this.colorGrid, 1, 50);
@@ -481,19 +504,19 @@ class SequenceEditor extends EventTarget {
     this.ctx.beginPath();
 
     const bigGridSpace = spacing * this.cameraZoomFactor;
-    const bigVerticalGrids = Math.ceil(this.canvas.width / bigGridSpace);
-    const bigHorizontalGrids = Math.ceil(this.canvas.height / bigGridSpace);
+    const bigVerticalGrids = Math.ceil(this.viewWidth / bigGridSpace);
+    const bigHorizontalGrids = Math.ceil(this.viewHeight / bigGridSpace);
     const coordWorld = this.screenToWorld({ x: 0, y: 0 });
     const coordSnaped = this.snapWorldCoordinate(coordWorld, 250);
     for (let i = 0; i < bigVerticalGrids; i++) {
       const x = this.worldToScreen({ x: Math.round(coordSnaped.x + (i * spacing)), y: 0 }).x;
       this.ctx.moveTo(x, 0);
-      this.ctx.lineTo(x, this.canvas.height);
+      this.ctx.lineTo(x, this.viewHeight);
     }
     for (let i = 0; i < bigHorizontalGrids; i++) {
       const y = this.worldToScreen({ x: 0, y: Math.round(coordSnaped.y + (i * spacing)) }).y;
       this.ctx.moveTo(0, y);
-      this.ctx.lineTo(this.canvas.width, y);
+      this.ctx.lineTo(this.viewWidth, y);
     }
 
     this.ctx.stroke();
