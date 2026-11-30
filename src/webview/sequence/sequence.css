@@ -44,6 +44,32 @@
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0) 100%);
 }
 
+/* ZOOM BUTTONS */
+#sequence-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#sequence-zoom button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  user-select: none;
+}
+
+#sequence-zoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* SIDEBAR TABS */
 #sequence-sidebar-tabs {
   flex: 0 0 auto;

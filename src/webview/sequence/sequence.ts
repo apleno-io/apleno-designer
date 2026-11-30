@@ -179,6 +179,8 @@ class SequenceEditor extends EventTarget {
   private cameraZoomFactor: number = 1;
   private cameraX: number = 0;
   private cameraY: number = 0;
+  private pinchAccumulator: number = 0;
+  private pinchLastTime: number = 0;
 
   // Various editor state
   private mouseState: 'idle' | 'cameraMove' | 'stepClick' | 'stepMove' | 'handleClick' | 'handleMove' = 'idle'; // down, moveCamera
@@ -246,7 +248,13 @@ class SequenceEditor extends EventTarget {
       window.addEventListener('keydown', this.onKeyDown.bind(this));
       window.addEventListener('resize', this.resize.bind(this));
       document.getElementById('sequence-sidebar')?.addEventListener('click', this.onClickControls.bind(this));
-      this.canvas.addEventListener('wheel', this.onMouseWheel.bind(this));
+      this.canvas.addEventListener('wheel', this.onMouseWheel.bind(this), { passive: false });
+      document.getElementById('sequence-zoom')?.addEventListener('click', (e: MouseEvent) => {
+        const button = (e.target as HTMLElement).closest('[data-zoom]') as HTMLElement | null;
+        if (button) {
+          this.zoomStep(button.dataset.zoom === 'in' ? 1 : -1);
+        }
+      });
       this.canvas.addEventListener('mousedown', this.onMouseDown.bind(this));
       this.canvas.addEventListener('mousemove', this.onMouseMove.bind(this));
       this.canvas.addEventListener('mouseup', this.onMouseUp.bind(this));
@@ -398,6 +406,20 @@ class SequenceEditor extends EventTarget {
   public setCameraZoom(zoom: number): void {
     this.cameraZoom = Math.min(7, Math.max(3, Math.round(zoom)));
     this.cameraZoomFactor = Math.pow(2, this.cameraZoom - 5);
+    const zoomIn = document.querySelector('#sequence-zoom [data-zoom="in"]') as HTMLButtonElement | null;
+    const zoomOut = document.querySelector('#sequence-zoom [data-zoom="out"]') as HTMLButtonElement | null;
+    if (zoomIn && zoomOut) {
+      zoomIn.disabled = this.cameraZoom >= 7;
+      zoomOut.disabled = this.cameraZoom <= 3;
+    }
+  }
+
+  /**
+   * Zoom in (+1) or out (-1) by one level and redraw.
+   */
+  private zoomStep(direction: number): void {
+    this.setCameraZoom(this.cameraZoom + direction);
+    this.draw();
   }
 
   /**
@@ -694,6 +716,23 @@ class SequenceEditor extends EventTarget {
   }
 
   private onMouseWheel(e: WheelEvent): void {
+    // Touchpad pinch is reported by Chromium as a wheel event with ctrlKey set
+    // and small deltas: accumulate them so a pinch gesture changes zoom levels.
+    if (e.ctrlKey) {
+      e.preventDefault();
+      const now = Date.now();
+      if (now - this.pinchLastTime > 300) {
+        this.pinchAccumulator = 0;
+      }
+      this.pinchLastTime = now;
+      this.pinchAccumulator += e.deltaY;
+      const threshold = 25;
+      if (Math.abs(this.pinchAccumulator) >= threshold) {
+        this.zoomStep(this.pinchAccumulator < 0 ? 1 : -1);
+        this.pinchAccumulator = 0;
+      }
+      return;
+    }
     this.setCameraZoom(this.cameraZoom + (e.deltaY * -0.01));
     this.draw();
   }
@@ -975,6 +1014,12 @@ class SequenceEditor extends EventTarget {
 
     if (this.selectedStep && (e.key === 'Backspace' || e.key === 'Delete')) {
       this.deleteCurrentStep();
+    }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '+' || e.key === '=')) {
+      this.zoomStep(1);
+    }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '-' || e.key === '_')) {
+      this.zoomStep(-1);
     }
   }
 
