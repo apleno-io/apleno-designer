@@ -122,6 +122,12 @@ h2 {
   text-align: right;
 }
 
+.prop-help {
+  margin-top: 2px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
 #gui-propeditor label {
   margin: 10px 0 2px;
   user-select: none;
