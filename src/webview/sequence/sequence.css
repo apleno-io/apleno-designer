@@ -120,12 +120,28 @@ h2 {
 }
 
 [data-tab-content="view"] button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
   margin: 3px 0;
   width: 100%;
   color: var(--vscode-button-secondaryForeground);
   background-color: var(--vscode-button-secondaryBackground);
   cursor: grab;
+}
+
+[data-tab-content="view"] button .icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 [data-tab-content="view"] button:hover {
