@@ -908,6 +908,11 @@ class SequenceEditor extends EventTarget {
     }
     else if (role === 'help') {
     }
+    else if (role === 'add-file') {
+      // The extension shows a file picker, then answers like a file drop
+      this.dropWorldCoordinate = { x: this.cameraX, y: this.cameraY };
+      this.dispatchEvent(new CustomEvent('PickFile'));
+    }
     else if (role === 'add') {
       // Find highest id
       let highestId = 0;
@@ -1109,6 +1114,9 @@ class SequenceEditor extends EventTarget {
   });
   editor.addEventListener('GetFileRelative', (e: CustomEventInit<string>) => {
     vscode.postMessage({ type: 'GetFileRelative', path: e.detail });
+  });
+  editor.addEventListener('PickFile', () => {
+    vscode.postMessage({ type: 'PickFile' });
   });
   editor.addEventListener('FindFileByName', (e: CustomEventInit<string>) => {
     vscode.postMessage({ type: 'FindFileByName', name: e.detail });

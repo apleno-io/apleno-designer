@@ -144,6 +144,11 @@ h2 {
   pointer-events: none;
 }
 
+[data-tab-content="view"] button.add-file {
+  margin-top: 10px;
+  cursor: pointer;
+}
+
 [data-tab-content="view"] button:hover {
   background-color: var(--vscode-button-secondaryHoverBackground);
 }

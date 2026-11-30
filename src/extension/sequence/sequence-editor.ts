@@ -406,6 +406,50 @@ export class PGMSequenceFileEditorProvider implements vscode.CustomEditorProvide
   }
 
   /**
+   * Let the user pick a script, interface or sequence file of the workspace to
+   * add as a step. Returns its workspace-relative path, or null if cancelled.
+   */
+  private async pickWorkspaceStepFile(currentDocument: vscode.Uri): Promise<string | null> {
+    const groups: { label: string; icon: string; extensions: string[] }[] = [
+      { label: 'Scripts', icon: 'file-code', extensions: ['.r', '.py'] },
+      { label: 'User interfaces', icon: 'layout', extensions: ['.pgui'] },
+      { label: 'Sequences', icon: 'type-hierarchy-sub', extensions: ['.pseq'] },
+    ];
+    const uris = await vscode.workspace.findFiles('**/*.{r,R,py,pgui,pseq}', '**/node_modules/**');
+    const paths = uris
+      .filter(uri => uri.toString() !== currentDocument.toString())
+      .map(uri => vscode.workspace.asRelativePath(uri, false))
+      .sort((a, b) => a.localeCompare(b));
+    if (paths.length === 0) {
+      vscode.window.showInformationMessage('No script (.R, .py), interface (.pgui) or sequence (.pseq) file found in the workspace.');
+      return null;
+    }
+
+    const items: (vscode.QuickPickItem & { path?: string })[] = [];
+    for (const group of groups) {
+      const groupPaths = paths.filter(p => group.extensions.some(ext => p.toLowerCase().endsWith(ext)));
+      if (groupPaths.length === 0) {
+        continue;
+      }
+      items.push({ label: group.label, kind: vscode.QuickPickItemKind.Separator });
+      for (const path of groupPaths) {
+        const slash = path.lastIndexOf('/');
+        items.push({
+          label: `$(${group.icon}) ${path.substring(slash + 1)}`,
+          description: slash >= 0 ? path.substring(0, slash) : undefined,
+          path
+        });
+      }
+    }
+
+    const picked = await vscode.window.showQuickPick(items, {
+      placeHolder: 'Select a file to add as a step',
+      matchOnDescription: true
+    });
+    return picked?.path ?? null;
+  }
+
+  /**
    * Find a file in the workspace by its name only (files dropped from the OS
    * file manager don't expose their path to the webview). Asks the user to
    * pick one when several files share the same name.
@@ -451,6 +495,13 @@ export class PGMSequenceFileEditorProvider implements vscode.CustomEditorProvide
         // The webview may send a URI ("file:///q%3A/...") or a plain filesystem path
         const uri = /^[a-z][a-z0-9+.-]+:\/\//i.test(message.path) ? vscode.Uri.parse(message.path) : vscode.Uri.file(message.path);
         this.postMessage(webviewPanel, 'GetFileRelativeResponse', vscode.workspace.asRelativePath(uri, false));
+      }
+      return;
+    }
+    if (message.type === 'PickFile') {
+      const relativePath = await this.pickWorkspaceStepFile(document.uri);
+      if (relativePath !== null) {
+        this.postMessage(webviewPanel, 'GetFileRelativeResponse', relativePath);
       }
       return;
     }
