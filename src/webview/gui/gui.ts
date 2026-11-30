@@ -96,10 +96,10 @@ class UIEditor extends EventTarget {
       // DnD "Add" buttons
       document.querySelectorAll<HTMLElement>('[data-tab-content="add"] button').forEach((button) => {
         button.addEventListener('dragstart', (e: DragEvent) => {
-          e.dataTransfer?.setData('text/plain', (e.target as HTMLElement).dataset.addWidget as string);
+          e.dataTransfer?.setData('text/plain', button.dataset.addWidget as string);
         });
         button.addEventListener('click', (e: MouseEvent) => {
-          this.createWidget((e.target as HTMLElement).dataset.addWidget as string, null, 'after');
+          this.createWidget(button.dataset.addWidget as string, null, 'after');
         });
       });
 
