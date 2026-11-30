@@ -15,6 +15,9 @@ npm run watch
 # Run tests
 npm test
 npm run test:unit
+
+# Package and publish
+vsce package
 ```
 
 To launch the extension in a development host, press `F5` in VSCode. Two launch
