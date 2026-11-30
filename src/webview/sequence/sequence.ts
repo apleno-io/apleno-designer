@@ -931,24 +931,40 @@ class SequenceEditor extends EventTarget {
     if (e.dataTransfer === null) {
       return;
     }
-    this.dropWorldCoordinate = this.screenToWorld({ x: e.offsetX, y: e.offsetY });
-    const filepath = e.dataTransfer.getData('text/plain');
-    if (filepath.startsWith('create:')) {
-      // Create new widget
-      this.dropCreate(filepath.substring(7));
-    }
-    else {
-      // Dropping file
-      this.dispatchEvent(new CustomEvent('GetFileRelative', { detail: filepath }));
-      /*const allDropVariations = JSON.stringify({
-        'dataTransfer.types': Array.from(ev.dataTransfer.types),
-        'dataTransfer.getData(text/uri-list)': ev.dataTransfer.getData('text/uri-list'),
-        'dataTransfer.getData(text/plain)': ev.dataTransfer.getData('text/plain'),
-        'dataTransfer.files.0.name': ev.dataTransfer.files.item(0)?.name,
-      }, null, 2);
-      console.log(allDropVariations);*/
-    }
     e.preventDefault();
+    this.dropWorldCoordinate = this.screenToWorld({ x: e.offsetX, y: e.offsetY });
+
+    // "Add step" buttons from the sidebar
+    const plain = e.dataTransfer.getData('text/plain');
+    if (plain.startsWith('create:')) {
+      this.dropCreate(plain.substring(7));
+      return;
+    }
+
+    // File dropped from the VS Code explorer (shift + drag). Depending on the
+    // VS Code version, the file is given as a URI list or as plain text.
+    const candidates = [
+      e.dataTransfer.getData('application/vnd.code.uri-list'),
+      e.dataTransfer.getData('text/uri-list'),
+      plain
+    ];
+    for (const candidate of candidates) {
+      const first = candidate
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .find(line => line.length > 0 && !line.startsWith('#'));
+      if (first) {
+        this.dispatchEvent(new CustomEvent('GetFileRelative', { detail: first }));
+        return;
+      }
+    }
+
+    // File dropped from the OS file manager: the webview only gets the file
+    // name (no path), so the extension looks it up in the workspace.
+    const file = e.dataTransfer.files.item(0);
+    if (file && file.name) {
+      this.dispatchEvent(new CustomEvent('FindFileByName', { detail: file.name }));
+    }
   }
 
   private onDragOver(e: DragEvent) {
@@ -1093,6 +1109,9 @@ class SequenceEditor extends EventTarget {
   });
   editor.addEventListener('GetFileRelative', (e: CustomEventInit<string>) => {
     vscode.postMessage({ type: 'GetFileRelative', path: e.detail });
+  });
+  editor.addEventListener('FindFileByName', (e: CustomEventInit<string>) => {
+    vscode.postMessage({ type: 'FindFileByName', name: e.detail });
   });
   editor.addEventListener('CheckFiles', (e: CustomEventInit<string[]>) => {
     vscode.postMessage({ type: 'CheckFiles', paths: e.detail });

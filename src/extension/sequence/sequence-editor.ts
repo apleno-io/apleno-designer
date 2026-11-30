@@ -405,6 +405,27 @@ export class PGMSequenceFileEditorProvider implements vscode.CustomEditorProvide
     return p;
   }
 
+  /**
+   * Find a file in the workspace by its name only (files dropped from the OS
+   * file manager don't expose their path to the webview). Asks the user to
+   * pick one when several files share the same name.
+   */
+  private async findWorkspaceFileByName(name: string): Promise<string | null> {
+    // Escape glob special characters in the file name
+    const escaped = name.replace(/[[\]{}*?]/g, c => `[${c}]`);
+    const matches = await vscode.workspace.findFiles(`**/${escaped}`, '**/node_modules/**', 50);
+    if (matches.length === 0) {
+      vscode.window.showWarningMessage(`"${name}" was not found in the workspace. Only files of the workspace can be added to a sequence.`);
+      return null;
+    }
+    if (matches.length === 1) {
+      return vscode.workspace.asRelativePath(matches[0], false);
+    }
+    const paths = matches.map(uri => vscode.workspace.asRelativePath(uri, false)).sort();
+    const picked = await vscode.window.showQuickPick(paths, { placeHolder: `Several files are named "${name}", which one should be added?` });
+    return picked ?? null;
+  }
+
   private postMessage(panel: vscode.WebviewPanel, type: string, body: any): void {
     panel.webview.postMessage({ type, body });
   }
@@ -427,7 +448,19 @@ export class PGMSequenceFileEditorProvider implements vscode.CustomEditorProvide
     }
     if (message.type === 'GetFileRelative') {
       if (typeof message.path === 'string' && message.path.length > 0) {
-        this.postMessage(webviewPanel, 'GetFileRelativeResponse', vscode.workspace.asRelativePath(message.path));
+        // The webview may send a URI ("file:///q%3A/...") or a plain filesystem path
+        const uri = /^[a-z][a-z0-9+.-]+:\/\//i.test(message.path) ? vscode.Uri.parse(message.path) : vscode.Uri.file(message.path);
+        this.postMessage(webviewPanel, 'GetFileRelativeResponse', vscode.workspace.asRelativePath(uri, false));
+      }
+      return;
+    }
+    if (message.type === 'FindFileByName') {
+      if (typeof message.name !== 'string' || message.name.length === 0) {
+        return;
+      }
+      const relativePath = await this.findWorkspaceFileByName(message.name);
+      if (relativePath !== null) {
+        this.postMessage(webviewPanel, 'GetFileRelativeResponse', relativePath);
       }
       return;
     }
